@@ -1,10 +1,22 @@
-__pycache__/
-*.py[cod]
-.venv/
-venv/
-.ipynb_checkpoints/
+# Datos y archivos descargados
 *.csv
 *.zip
 *.part-*
+
+# Credenciales de Kaggle
 kaggle.json
-.DS_Store
+.kaggle/
+
+# Entornos y cachés de Python/Jupyter
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+
+# Salidas de entrenamiento
+checkpoints/
+outputs/
+*.pt
+*.pth
+*.bin
