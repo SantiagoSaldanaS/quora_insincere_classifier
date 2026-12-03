@@ -1,96 +1,87 @@
-# Detección de preguntas insinceras para moderación en línea
+# Clasificación de preguntas insinceras de Quora
 
-Proyecto de redes neuronales para identificar preguntas potencialmente insinceras en Quora. Se plantea como un componente de **moderación a escala**: el modelo asigna una probabilidad de que un texto sea insincero y puede ayudar a priorizar contenido para revisión humana. No sustituye decisiones humanas ni debe usarse para bloquear automáticamente a una persona.
+Proyecto de redes neuronales para clasificar preguntas de Quora en inglés como sinceras (`0`) o insinceras (`1`) usando el conjunto de datos de la competencia [Quora Insincere Questions Classification](https://www.kaggle.com/competitions/quora-insincere-questions-classification/data).
 
-## Objetivo
-
-Clasificar cada pregunta en una de dos clases:
-
-- `0`: pregunta sincera.
-- `1`: pregunta insincera: contenido provocador, despectivo, discriminatorio o formulado de mala fe según las etiquetas del conjunto de datos.
-
-El problema está fuertemente desbalanceado: aproximadamente el 6.2 % de las preguntas pertenecen a la clase positiva. Por ello la métrica principal es **F1-score**, complementada con precisión, recall, PR-AUC y ROC-AUC; la exactitud no se usa como métrica principal.
+El dataset original contiene 1,306,122 preguntas con un desbalance marcado: solo el 6.19% pertenece a la clase insincera (`target = 1`). Debido a esto, el accuracy no refleja bien el desempeño (predecir siempre `0` ya da 93.81%), por lo que se usa **F1-score** como métrica principal junto con precision, recall, PR-AUC y ROC-AUC.
 
 ## Datos
 
-Se utiliza `train.csv` de la competencia [Quora Insincere Questions Classification](https://www.kaggle.com/c/quora-insincere-questions-classification). El archivo contiene:
+El dataset no se incluye en el repositorio por tamaño y por las reglas de la competencia. Para obtenerlo:
 
-- `qid`: identificador de la pregunta.
-- `question_text`: texto de la pregunta.
-- `target`: etiqueta binaria.
+1. Entra a [Quora Insincere Questions Classification](https://www.kaggle.com/competitions/quora-insincere-questions-classification/data) y acepta las reglas en la pestaña **Rules**.
+2. Descarga únicamente `train.csv` (contiene las columnas `qid`, `question_text` y `target`).
+3. Súbelo al directorio de trabajo de Colab/Jupyter, o usa tu archivo `kaggle.json` para que el notebook lo descargue de forma automática.
 
-Los datos se publican divididos en archivos `train.csv.zip.part-*` para respetar el límite de carga web de GitHub. Antes de ejecutar, reconstruye el ZIP con:
+## Modelos comparados
 
-```bash
-cat train.csv.zip.part-* > train.csv.zip
-```
+Todos los experimentos se corrieron con semilla `42` sobre la misma muestra estratificada de 120,000 preguntas, dividida en 60% entrenamiento (72,000), 20% validación (24,000) y 20% prueba (24,000), conservando el 6.19% de clase positiva en cada partición.
 
-Después, coloca `train.csv.zip` junto al notebook o en el directorio de trabajo de Jupyter/Colab. Al descomprimirlo debe existir `train.csv`. También puede descargarse desde Kaggle.
+1. **TF-IDF + Regresión Logística (baseline):** unigramas y bigramas (50,000 features) ajustados solo con entrenamiento y `class_weight="balanced"`.
+2. **BiGRU desde cero (PyTorch):** capa de embeddings (vocabulario de 30,000 tokens, longitud máxima de 64), GRU bidireccional de 2 capas, mean y max pooling enmascarados y cabeza lineal. Total de 4,367,489 parámetros entrenables.
+3. **DistilBERT + LoRA:** `distilbert-base-uncased` congelado con adaptadores LoRA (`r = 8`, `lora_alpha = 16`) en las proyecciones `q_lin` y `v_lin` más la cabeza de clasificación binaria. Se entrenan 738,817 de 67,693,058 parámetros (1.09%).
 
-## Métodos comparados
+Ambas redes usan `BCEWithLogitsLoss` y `AdamW`. El threshold de clasificación se optimiza únicamente en validación maximizando F1 y se deja fijo para evaluar una sola vez en prueba.
 
-El notebook usa la misma división estratificada para los tres enfoques: 60 % entrenamiento, 20 % validación y 20 % prueba.
+## Resultados en conjunto de prueba
 
-1. **TF-IDF + regresión logística.** Referencia (baseline) lineal con unigramas y bigramas; permite saber si las redes neuronales realmente aportan una mejora.
-2. **BiGRU con mean/max pooling.** Red recurrente bidireccional entrenada desde cero en PyTorch. Convierte palabras en embeddings, lee la pregunta en ambos sentidos y combina los tokens relevantes para clasificarla.
-3. **DistilBERT + LoRA.** Transformer preentrenado adaptado con LoRA. Se entrenan adaptadores pequeños y la cabeza de clasificación, en vez de actualizar todos los parámetros del modelo; esto reduce memoria y tiempo de entrenamiento.
+| Modelo | F1 | Precision | Recall | PR-AUC | ROC-AUC | Threshold |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| TF-IDF + LogReg | 0.5794 | 0.5371 | 0.6290 | 0.5699 | 0.9392 | 0.70 |
+| BiGRU (desde cero) | 0.5572 | 0.5915 | 0.5266 | 0.5529 | 0.9309 | 0.52 |
+| **DistilBERT + LoRA** | **0.6540** | **0.6074** | **0.7084** | **0.6748** | **0.9615** | **0.33** |
 
-El umbral de decisión se selecciona exclusivamente en validación buscando el mayor F1 y se congela antes de evaluar la prueba. Así se evita usar el conjunto de prueba para tomar decisiones de ajuste.
-
-## Resultados registrados
-
-La ejecución guardada en el notebook usa una muestra estratificada de 120,000 preguntas. Los resultados de prueba ya registrados son:
-
-| Modelo | F1 | Precisión | Recall | PR-AUC | ROC-AUC |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| TF-IDF + LogReg | 0.5794 | 0.5371 | 0.6290 | 0.5699 | 0.9392 |
-| BiGRU desde cero | 0.5572 | 0.5915 | 0.5266 | 0.5529 | 0.9309 |
-
-La sección de DistilBERT + LoRA está implementada, pero sus resultados finales no quedaron almacenados en la copia recibida. Debe ejecutarse de principio a fin para completar esa comparación; no se deben inventar métricas durante la presentación.
+- La BiGRU sobreajustó a partir de la época 4 al aprender sus embeddings desde cero sobre 72,000 ejemplos (~4,457 positivos), quedando por debajo del baseline en F1 aunque con mayor precision.
+- DistilBERT + LoRA superó al baseline por 7.5 puntos de F1 y 10.5 puntos de PR-AUC entrenando 3 épocas.
 
 ## Requisitos
 
-- Python 3.10 o Google Colab.
-- Para entrenar DistilBERT + LoRA se recomienda una GPU T4 en Colab.
-- Dependencias en `requirements.txt`.
+- Python 3.10+ o Google Colab (recomendado con GPU T4 para DistilBERT + LoRA).
+- Dependencias listadas en `requirements.txt`.
 
-## Ejecución en Google Colab (recomendada)
+Nota sobre Google Colab: el entorno de Colab puede traer una versión antigua de `torchao` que entra en conflicto con `peft`. Si aparece un `ImportError` relacionado con `torchao`, basta ejecutar `%pip uninstall -y torchao` antes de cargar el modelo LoRA (ya contemplado en la primera celda del notebook).
 
-1. Sube `Quora_Insincere_Questions_NN.ipynb` a Google Colab.
-2. En **Entorno de ejecución → Cambiar tipo de entorno de ejecución**, selecciona **GPU T4**.
-3. Reconstruye `train.csv.zip` a partir de las partes del repositorio y súbelo al directorio de trabajo de Colab, o deja que el notebook descargue los datos con un token de Kaggle.
-4. Ejecuta todas las celdas en orden.
-5. Para una prueba rápida conserva `N_SAMPLES = 120_000`; para usar el conjunto completo cambia el valor a `None`.
+## Ejecución
 
-## Ejecución local
+### Google Colab (recomendada)
+
+1. Abre `notebooks/Quora_Insincere_Questions_NN.ipynb` en Google Colab.
+2. En **Entorno de ejecución -> Cambiar tipo de entorno de ejecución**, selecciona **GPU T4**.
+3. Sube `train.csv` al panel de archivos (o carga tu `kaggle.json` cuando lo pida la celda de datos).
+4. Ejecuta las celdas en orden. Para replicar los resultados del reporte conserva `N_SAMPLES = 120_000`; para entrenar con el 1.3M completo cambia a `N_SAMPLES = None`.
+
+### Local
 
 ```bash
 python -m venv .venv
-source .venv/bin/activate
+source .venv/bin/activate  # En Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-jupyter notebook Quora_Insincere_Questions_NN.ipynb
+jupyter notebook notebooks/Quora_Insincere_Questions_NN.ipynb
 ```
 
-Antes de ejecutar, coloca `train.csv` o `train.csv.zip` en el directorio de trabajo de Jupyter. La instalación de PyTorch puede requerir el comando específico para tu sistema y GPU; consulta la documentación de PyTorch si `pip install torch` no instala una versión compatible.
+Coloca `train.csv` en el directorio donde abras el notebook. Si usas GPU local, instala la versión de PyTorch correspondiente a tu versión de CUDA desde [pytorch.org](https://pytorch.org/get-started/locally/).
 
-## Estructura
+## Estructura del repositorio
 
 ```text
 .
-├── Quora_Insincere_Questions_NN.ipynb      # código, experimentos y gráficas
-├── train.csv.zip.part-*                     # partes del dataset de entrenamiento
-├── requirements.txt                         # dependencias de Python
-├── .gitignore                               # excluye datos, credenciales y salidas
-└── README.md                                # documentación y reproducción
+├── notebooks/
+│   └── Quora_Insincere_Questions_NN.ipynb   # Implementación, entrenamiento y gráficas
+├── requirements.txt                         # Dependencias de Python
+├── .gitignore                               # Excluye datasets, zips y credenciales
+├── LICENSE                                  # Licencia MIT
+└── README.md                                # Documentación e instrucciones de uso
 ```
 
-## Limitaciones y uso responsable
+## Limitaciones
 
-- Las etiquetas reflejan las reglas y posibles sesgos del conjunto de Quora; “insincera” no equivale necesariamente a “troll”.
-- El modelo puede equivocarse con sarcasmo, contexto cultural, temas políticos y lenguaje ambiguo.
-- Los falsos positivos pueden censurar conversaciones legítimas y los falsos negativos pueden dejar pasar contenido dañino. Por eso se propone como herramienta de apoyo y priorización para moderadores humanos.
-- El conjunto está en inglés; no se debe asumir el mismo desempeño en español sin datos y validación específicos.
+- El modelo fue entrenado solo con preguntas en inglés y refleja los criterios (y posible ruido) de etiquetado del dataset de Quora.
+- En el análisis de errores aparecen casos ambiguos, sarcasmo y preguntas etiquetadas de forma inconsistente en el conjunto original.
+- Está planteado como apoyo para priorizar revisión humana en moderación, no para tomar acciones automáticas sin supervisión.
 
-## Autoría y participación
+## Equipo y participación
 
-La portada del notebook identifica a Santiago Saldaña Subías (A01708446). Antes de la entrega, completen esta sección con la contribución verificable de cada integrante del equipo.
+| Integrante | Matrícula | Participación |
+| --- | --- | --- |
+| Santiago Saldaña Subías | A01708446 | Desarrollo del código en Google Colab (preprocesamiento, baseline, BiGRU, DistilBERT + LoRA, gráficas y salidas) y gestión del repositorio. |
+| Alejandro Rasgado Raymundo | A01713901 | Redacción y maquetación del reporte técnico en LaTeX, análisis de métricas, curvas de aprendizaje, matriz de confusión y conclusiones. |
+| Regina Franco Gutiérrez | A01352605 | Organización de la estructura del repositorio, archivo de dependencias (`requirements.txt`), `.gitignore` y documentación de reproducibilidad. |
