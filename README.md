@@ -10,7 +10,7 @@ El dataset no se incluye en el repositorio por tamaño y por las reglas de la co
 
 1. Entra a [Quora Insincere Questions Classification](https://www.kaggle.com/competitions/quora-insincere-questions-classification/data) y acepta las reglas en la pestaña **Rules**.
 2. Descarga únicamente `train.csv` (contiene las columnas `qid`, `question_text` y `target`).
-3. Súbelo al directorio de trabajo de Colab/Jupyter (también acepta `train.csv.zip`), o usa tu archivo `kaggle.json` para que el notebook lo descargue de forma automática.
+3. Súbelo al directorio de trabajo de Colab/Jupyter (también acepta `train.csv.zip`), o usa tu archivo `kaggle.json` en Colab para que el notebook lo descargue de forma automática.
 
 ## Modelos comparados
 
@@ -24,20 +24,21 @@ Ambas redes usan `BCEWithLogitsLoss` y `AdamW`. El threshold de clasificación s
 
 ## Resultados en conjunto de prueba
 
-| Modelo | F1 | Precision | Recall | PR-AUC | ROC-AUC | Threshold |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| TF-IDF + LogReg | 0.5794 | 0.5371 | 0.6290 | 0.5699 | 0.9392 | 0.70 |
-| BiGRU (desde cero) | 0.5572 | 0.5915 | 0.5266 | 0.5529 | 0.9309 | 0.52 |
-| **DistilBERT + LoRA** | **0.6540** | **0.6074** | **0.7084** | **0.6748** | **0.9615** | **0.33** |
+| Modelo | Cambio principal | F1 | Precision | Recall | PR-AUC | ROC-AUC | Threshold |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| TF-IDF + LogReg | Línea base (unigramas y bigramas, pesos balanceados) | 0.5794 | 0.5371 | 0.6290 | 0.5699 | 0.9392 | 0.70 |
+| BiGRU (desde cero) | Red recurrente bidireccional con embeddings propios | 0.5572 | 0.5915 | 0.5266 | 0.5529 | 0.9309 | 0.52 |
+| **DistilBERT + LoRA** | **Transformer preentrenado con adaptadores LoRA (`r = 8`)** | **0.6540** | **0.6074** | **0.7084** | **0.6748** | **0.9615** | **0.33** |
 
 - La BiGRU sobreajustó a partir de la época 4 al aprender sus embeddings desde cero sobre 72,000 ejemplos (~4,457 positivos), quedando por debajo del baseline en F1 aunque con mayor precision.
 - DistilBERT + LoRA superó al baseline por 7.5 puntos de F1 y 10.5 puntos de PR-AUC entrenando 3 épocas.
-- El detalle completo de la metodología, curvas de entrenamiento, matriz de confusión y análisis de errores se encuentra en [`Reporte_Quora_Redes.pdf`](Reporte_Quora_Redes.pdf).
+- El detalle completo de la metodología, curvas de entrenamiento, matriz de confusión, análisis de errores y condiciones de uso se encuentra en [`Reporte_Quora_Redes.pdf`](Reporte_Quora_Redes.pdf).
 
 ## Requisitos
 
-- Python 3.10+ o Google Colab (recomendado con GPU T4 para DistilBERT + LoRA).
+- Python 3.10+ o Google Colab (recomendado con GPU T4 para entrenar DistilBERT + LoRA).
 - Dependencias listadas en `requirements.txt`.
+- Alrededor de 268 MB de espacio en disco para descargar los pesos base de `distilbert-base-uncased` (para inferencia individual en la demostración también puede ejecutarse en CPU).
 
 Nota sobre Google Colab: el entorno de Colab puede traer una versión antigua de `torchao` que entra en conflicto con `peft`. Si aparece un `ImportError` relacionado con `torchao`, basta ejecutar `%pip uninstall -y torchao` antes de cargar el modelo LoRA (ya incluido en la primera celda del notebook).
 
@@ -48,7 +49,7 @@ Nota sobre Google Colab: el entorno de Colab puede traer una versión antigua de
 1. Abre `Quora_Insincere_Questions_NN.ipynb` en Google Colab.
 2. En **Entorno de ejecución -> Cambiar tipo de entorno de ejecución**, selecciona **GPU T4**.
 3. Sube `train.csv` (o `train.csv.zip`) al panel de archivos, o carga tu `kaggle.json` cuando lo pida la celda de datos.
-4. Ejecuta las celdas en orden. Para replicar los resultados del reporte conserva `N_SAMPLES = 120_000`; para entrenar con el 1.3M completo cambia a `N_SAMPLES = None`.
+4. Ejecuta las celdas en orden. Para replicar los resultados del reporte conserva `N_SAMPLES = 120_000`. Para entrenar con el 1.3M completo cambia a `N_SAMPLES = None`.
 
 ### Local
 
@@ -59,13 +60,22 @@ pip install -r requirements.txt
 jupyter notebook Quora_Insincere_Questions_NN.ipynb
 ~~~
 
-Coloca `train.csv` en la raíz del repositorio antes de ejecutar el notebook y comenta la línea `from google.colab import files` en la celda de carga de datos. Si usas GPU local, instala la versión de PyTorch correspondiente a tu versión de CUDA desde [pytorch.org](https://pytorch.org/get-started/locally/).
+Coloca `train.csv` (o `train.csv.zip`) en la raíz del repositorio antes de ejecutar el notebook para omitir la descarga desde Google Colab. Si usas GPU local, instala la versión de PyTorch correspondiente a tu versión de CUDA desde [pytorch.org](https://pytorch.org/get-started/locally/).
+
+### Demostración
+
+La sección **5. Inferencia sobre ejemplos nuevos** del cuaderno define `predict_question(question)`, que recibe una pregunta en texto plano en inglés y devuelve su probabilidad estimada y su clase con el threshold de validación (`0.33`). Ejemplo de salida obtenida en el notebook:
+
+~~~text
+[Sincera (0) | p=0.000] How do neural networks update their weights during backpropagation?
+[Insincera (1) | p=0.826] Why are people from that country so stupid and lazy?
+~~~
 
 ## Estructura del repositorio
 
 ~~~text
 .
-├── Quora_Insincere_Questions_NN.ipynb   # Implementación, entrenamiento y gráficas
+├── Quora_Insincere_Questions_NN.ipynb   # Implementación, entrenamiento, gráficas y demo
 ├── Reporte_Quora_Redes.pdf              # Reporte técnico y análisis de resultados
 ├── requirements.txt                     # Dependencias de Python
 ├── .gitignore                           # Excluye datasets, zips y credenciales
@@ -73,11 +83,11 @@ Coloca `train.csv` en la raíz del repositorio antes de ejecutar el notebook y c
 └── README.md                            # Documentación e instrucciones de uso
 ~~~
 
-## Limitaciones
+## Condiciones de uso y limitaciones
 
-- El modelo fue entrenado solo con preguntas en inglés y refleja los criterios (y posible ruido) de etiquetado del dataset de Quora.
-- En el análisis de errores aparecen casos ambiguos, sarcasmo y preguntas etiquetadas de forma inconsistente en el conjunto original.
-- Está planteado como apoyo para priorizar revisión humana en moderación, no para tomar acciones automáticas sin supervisión.
+- **Uso recomendado:** apoyo para equipos de moderación humana en plataformas de preguntas en inglés (priorización de revisión), ajustando el threshold según se prefiera reducir falsas alarmas o aumentar la detección.
+- **Riesgos en moderación automática:** no se recomienda eliminar contenido ni sancionar usuarios sin supervisión. En prueba hubo 680 falsos positivos frente a 1,052 verdaderos positivos (precision de 0.6074) y se escaparon 433 insinceras (cerca del 29% de la clase positiva).
+- **Límites del dominio:** fue entrenado solo con preguntas en inglés, trunca textos por encima de 64 tokens y refleja criterios subjetivos o ruido de etiquetado del dataset original de Quora (como sarcasmo, jerga poco común o spam promocional sin tono agresivo).
 
 ## Equipo y participación
 
