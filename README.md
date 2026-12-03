@@ -10,11 +10,11 @@ El dataset no se incluye en el repositorio por tamaño y por las reglas de la co
 
 1. Entra a [Quora Insincere Questions Classification](https://www.kaggle.com/competitions/quora-insincere-questions-classification/data) y acepta las reglas en la pestaña **Rules**.
 2. Descarga únicamente `train.csv` (contiene las columnas `qid`, `question_text` y `target`).
-3. Súbelo al directorio de trabajo de Colab/Jupyter, o usa tu archivo `kaggle.json` para que el notebook lo descargue de forma automática.
+3. Súbelo al directorio de trabajo de Colab/Jupyter (también acepta `train.csv.zip`), o usa tu archivo `kaggle.json` para que el notebook lo descargue de forma automática.
 
 ## Modelos comparados
 
-Todos los experimentos se corrieron con semilla `42` sobre la misma muestra estratificada de 120,000 preguntas, dividida en 60% entrenamiento (72,000), 20% validación (24,000) y 20% prueba (24,000), conservando el 6.19% de clase positiva en cada partición.
+Todos los experimentos se ejecutaron con semilla `42` sobre la misma muestra estratificada de 120,000 preguntas, dividida en 60% entrenamiento (72,000), 20% validación (24,000) y 20% prueba (24,000), conservando el 6.19% de clase positiva en cada partición.
 
 1. **TF-IDF + Regresión Logística (baseline):** unigramas y bigramas (50,000 features) ajustados solo con entrenamiento y `class_weight="balanced"`.
 2. **BiGRU desde cero (PyTorch):** capa de embeddings (vocabulario de 30,000 tokens, longitud máxima de 64), GRU bidireccional de 2 capas, mean y max pooling enmascarados y cabeza lineal. Total de 4,367,489 parámetros entrenables.
@@ -32,45 +32,46 @@ Ambas redes usan `BCEWithLogitsLoss` y `AdamW`. El threshold de clasificación s
 
 - La BiGRU sobreajustó a partir de la época 4 al aprender sus embeddings desde cero sobre 72,000 ejemplos (~4,457 positivos), quedando por debajo del baseline en F1 aunque con mayor precision.
 - DistilBERT + LoRA superó al baseline por 7.5 puntos de F1 y 10.5 puntos de PR-AUC entrenando 3 épocas.
+- El detalle completo de la metodología, curvas de entrenamiento, matriz de confusión y análisis de errores se encuentra en [`Reporte_Quora_Redes.pdf`](Reporte_Quora_Redes.pdf).
 
 ## Requisitos
 
 - Python 3.10+ o Google Colab (recomendado con GPU T4 para DistilBERT + LoRA).
 - Dependencias listadas en `requirements.txt`.
 
-Nota sobre Google Colab: el entorno de Colab puede traer una versión antigua de `torchao` que entra en conflicto con `peft`. Si aparece un `ImportError` relacionado con `torchao`, basta ejecutar `%pip uninstall -y torchao` antes de cargar el modelo LoRA (ya contemplado en la primera celda del notebook).
+Nota sobre Google Colab: el entorno de Colab puede traer una versión antigua de `torchao` que entra en conflicto con `peft`. Si aparece un `ImportError` relacionado con `torchao`, basta ejecutar `%pip uninstall -y torchao` antes de cargar el modelo LoRA (ya incluido en la primera celda del notebook).
 
 ## Ejecución
 
 ### Google Colab (recomendada)
 
-1. Abre `notebooks/Quora_Insincere_Questions_NN.ipynb` en Google Colab.
+1. Abre `Quora_Insincere_Questions_NN.ipynb` en Google Colab.
 2. En **Entorno de ejecución -> Cambiar tipo de entorno de ejecución**, selecciona **GPU T4**.
-3. Sube `train.csv` al panel de archivos (o carga tu `kaggle.json` cuando lo pida la celda de datos).
+3. Sube `train.csv` (o `train.csv.zip`) al panel de archivos, o carga tu `kaggle.json` cuando lo pida la celda de datos.
 4. Ejecuta las celdas en orden. Para replicar los resultados del reporte conserva `N_SAMPLES = 120_000`; para entrenar con el 1.3M completo cambia a `N_SAMPLES = None`.
 
 ### Local
 
-```bash
+~~~bash
 python -m venv .venv
 source .venv/bin/activate  # En Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-jupyter notebook notebooks/Quora_Insincere_Questions_NN.ipynb
-```
+jupyter notebook Quora_Insincere_Questions_NN.ipynb
+~~~
 
-Coloca `train.csv` en el directorio donde abras el notebook. Si usas GPU local, instala la versión de PyTorch correspondiente a tu versión de CUDA desde [pytorch.org](https://pytorch.org/get-started/locally/).
+Coloca `train.csv` en la raíz del repositorio antes de ejecutar el notebook y comenta la línea `from google.colab import files` en la celda de carga de datos. Si usas GPU local, instala la versión de PyTorch correspondiente a tu versión de CUDA desde [pytorch.org](https://pytorch.org/get-started/locally/).
 
 ## Estructura del repositorio
 
-```text
+~~~text
 .
-├── notebooks/
-│   └── Quora_Insincere_Questions_NN.ipynb   # Implementación, entrenamiento y gráficas
-├── requirements.txt                         # Dependencias de Python
-├── .gitignore                               # Excluye datasets, zips y credenciales
-├── LICENSE                                  # Licencia MIT
-└── README.md                                # Documentación e instrucciones de uso
-```
+├── Quora_Insincere_Questions_NN.ipynb   # Implementación, entrenamiento y gráficas
+├── Reporte_Quora_Redes.pdf              # Reporte técnico y análisis de resultados
+├── requirements.txt                     # Dependencias de Python
+├── .gitignore                           # Excluye datasets, zips y credenciales
+├── LICENSE                              # Licencia MIT
+└── README.md                            # Documentación e instrucciones de uso
+~~~
 
 ## Limitaciones
 
