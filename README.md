@@ -94,5 +94,5 @@ La sección **5. Inferencia sobre ejemplos nuevos** del cuaderno define `predict
 | Integrante | Matrícula | Participación |
 | --- | --- | --- |
 | Santiago Saldaña Subías | A01708446 | Desarrollo del código en Google Colab (preprocesamiento, baseline, BiGRU, DistilBERT + LoRA, gráficas y salidas) y gestión del repositorio. |
-| Alejandro Rasgado Raymundo | A01713901 | Redacción y maquetación del reporte técnico en LaTeX, análisis de métricas, curvas de aprendizaje, matriz de confusión y conclusiones. |
+| Amaury Manuel Santana Barrios | A01708442 | Redacción y maquetación del reporte técnico en LaTeX, análisis de métricas, curvas de aprendizaje, matriz de confusión y conclusiones. |
 | Regina Franco Gutiérrez | A01352605 | Organización de la estructura del repositorio, archivo de dependencias (`requirements.txt`), `.gitignore` y documentación de reproducibilidad. |
